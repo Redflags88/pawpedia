@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PawPedia — Pet Guide Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1C1410;--ink2:#4A3728;--ink3:#8A7060;
+  --paper:#FAF6F0;--paper2:#F3EDE4;--paper3:#EAE0D3;
+  --gold:#C4883A;--gold2:#E0A855;--cream:#FDF9F4;
+  --border:rgba(28,20,16,0.10);--border2:rgba(28,20,16,0.18);
+  --red:#A83228;--green:#2E7A3C;--sage:#5C7A5C;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{font-size:16px;}
+body{font-family:'Outfit',sans-serif;background:var(--paper);color:var(--ink);min-height:100vh;}
+
+/* ── HEADER ── */
+.site-header{background:var(--ink);padding:0 40px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;}
+.site-logo{font-family:'Cormorant Garamond',serif;font-size:1.45rem;font-weight:700;color:var(--paper);}
+.site-logo em{color:var(--gold2);font-style:normal;}
+.nav-tabs{display:flex;gap:4px;}
+.nav-tab{padding:6px 16px;background:none;border:none;font-family:'Outfit',sans-serif;font-size:0.8rem;font-weight:500;color:rgba(250,246,240,0.45);cursor:pointer;border-radius:4px;transition:all 0.15s;}
+.nav-tab:hover{color:var(--paper);background:rgba(255,255,255,0.07);}
+.nav-tab.active{color:var(--paper);background:rgba(255,255,255,0.12);}
+.db-status{font-size:0.72rem;font-weight:500;padding:3px 10px;border-radius:20px;white-space:nowrap;}
+.db-status.connected{background:rgba(46,122,60,0.3);color:#7FC98A;}
+.db-status.connecting{background:rgba(196,136,58,0.3);color:var(--gold2);}
+.db-status.error{background:rgba(168,50,40,0.25);color:#E08880;}
+
+
+
+/* ── PAGES ── */
+.page{display:none;}.page.active{display:block;}
+
+/* ── SHARED ── */
+.page-inner{max-width:1100px;margin:0 auto;padding:28px 40px;}
+.page-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:22px;}
+.page-header h2{font-family:'Cormorant Garamond',serif;font-size:1.7rem;font-weight:700;color:var(--ink);}
+.page-header p{font-size:0.82rem;color:var(--ink3);margin-top:3px;}
+.btn{padding:10px 20px;font-family:'Outfit',sans-serif;font-size:0.82rem;font-weight:600;cursor:pointer;border:none;display:inline-flex;align-items:center;gap:6px;transition:all 0.18s;}
+.btn-dark{background:var(--ink);color:var(--paper);}.btn-dark:hover{background:var(--gold);}
+.btn-outline{background:transparent;border:1.5px solid var(--border2);color:var(--ink2);}.btn-outline:hover{border-color:var(--gold);color:var(--gold);}
+.btn:disabled{opacity:0.38;cursor:not-allowed;pointer-events:none;}
+
+/* ── BREED BROWSER (Library page) ── */
+.library-toolbar{display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap;}
+.search-bar{padding:9px 13px;border:1.5px solid var(--border);background:var(--cream);font-family:'Outfit',sans-serif;font-size:0.86rem;color:var(--ink);outline:none;flex:1;min-width:200px;transition:border-color 0.2s;}
+.search-bar:focus{border-color:var(--gold);}
+.search-bar::placeholder{color:var(--ink3);font-style:italic;}
+.filter-row{display:flex;gap:7px;flex-wrap:wrap;}
+.filter-btn{padding:6px 13px;background:var(--paper2);border:1.5px solid var(--border);font-family:'Outfit',sans-serif;font-size:0.75rem;font-weight:500;color:var(--ink2);cursor:pointer;transition:all 0.13s;border-radius:20px;}
+.filter-btn:hover{border-color:var(--gold);color:var(--gold);}
+.filter-btn.active{background:var(--gold);border-color:var(--gold);color:var(--cream);}
+.library-count{font-size:0.78rem;color:var(--ink3);white-space:nowrap;}
+.breed-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;}
+.breed-card{background:var(--cream);border:1.5px solid var(--border);padding:16px;cursor:pointer;transition:all 0.16s;position:relative;}
+.breed-card:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:0 6px 18px rgba(28,20,16,0.07);}
+.breed-card.selected{border-color:var(--gold);background:rgba(196,136,58,0.06);}
+.bc-icon{font-size:1.8rem;margin-bottom:8px;}
+.bc-type{font-size:0.62rem;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink3);margin-bottom:3px;}
+.bc-name{font-family:'Cormorant Garamond',serif;font-size:1rem;font-weight:700;color:var(--ink);margin-bottom:10px;}
+.bc-img{width:100%;height:140px;object-fit:cover;display:block;margin-bottom:10px;background:var(--paper2);}
+.bc-img-wrap{width:100%;height:140px;overflow:hidden;margin-bottom:10px;background:var(--paper2);position:relative;}
+.bc-img-wrap img{width:100%;height:100%;object-fit:cover;transition:transform 0.3s;}
+.breed-card:hover .bc-img-wrap img{transform:scale(1.04);}
+.bc-img-fallback{width:100%;height:140px;background:var(--paper2);display:flex;align-items:center;justify-content:center;font-size:3rem;margin-bottom:10px;}
+.bc-tags{display:flex;flex-wrap:wrap;gap:4px;}
+.bc-tag{font-size:0.62rem;font-weight:500;padding:2px 7px;border-radius:10px;background:var(--paper2);color:var(--ink2);border:1px solid var(--border);}
+.bc-tag.green{background:rgba(46,122,60,0.1);color:var(--green);border-color:rgba(46,122,60,0.2);}
+.bc-tag.amber{background:rgba(196,136,58,0.1);color:var(--gold);border-color:rgba(196,136,58,0.2);}
+.bc-tag.red{background:rgba(168,50,40,0.1);color:var(--red);border-color:rgba(168,50,40,0.15);}
+.bc-gen-btn{position:absolute;top:12px;right:12px;padding:4px 10px;background:var(--ink);color:var(--paper);border:none;font-family:'Outfit',sans-serif;font-size:0.68rem;font-weight:600;cursor:pointer;opacity:0;transition:opacity 0.15s;}
+.breed-card:hover .bc-gen-btn{opacity:1;}
+.bc-gen-btn:hover{background:var(--gold);}
+
+/* ── MY PETS PAGE ── */
+.pets-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.pets-search{padding:8px 12px;border:1.5px solid var(--border);background:var(--cream);font-family:'Outfit',sans-serif;font-size:0.85rem;color:var(--ink);outline:none;width:260px;transition:border-color 0.2s;}
+.pets-search:focus{border-color:var(--gold);}
+.pets-search::placeholder{color:var(--ink3);font-style:italic;}
+.pets-count{font-size:0.78rem;color:var(--ink3);margin-left:auto;}
+.pets-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;}
+.pet-card{background:var(--cream);border:1px solid var(--border);padding:20px;transition:all 0.18s;}
+.pet-card:hover{border-color:rgba(196,136,58,0.45);box-shadow:0 4px 16px rgba(28,20,16,0.06);}
+.pet-card-top{display:flex;align-items:center;gap:13px;margin-bottom:14px;}
+.pet-avatar{width:48px;height:48px;border-radius:50%;background:var(--paper2);display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex-shrink:0;border:1px solid var(--border);overflow:hidden;}
+.pet-avatar img{width:100%;height:100%;object-fit:cover;}
+.pet-name{font-family:'Cormorant Garamond',serif;font-size:1.1rem;font-weight:700;color:var(--ink);}
+.pet-breed-lbl{font-size:0.76rem;color:var(--ink3);margin-top:1px;}
+.pet-added{font-size:0.68rem;color:var(--ink3);margin-top:2px;}
+.pet-stats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:13px;}
+.pet-stat{background:var(--paper2);padding:7px 10px;}
+.pet-stat label{font-size:0.6rem;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink3);display:block;margin-bottom:2px;}
+.pet-stat span{font-size:0.82rem;font-weight:500;color:var(--ink);}
+.pet-notes{font-size:0.76rem;color:var(--ink2);padding:8px 10px;background:rgba(196,136,58,0.07);border-left:2px solid var(--gold);margin-bottom:12px;line-height:1.5;}
+.pet-actions{display:flex;gap:6px;}
+.pet-action{flex:1;padding:8px 6px;font-size:0.73rem;font-weight:500;border:1.5px solid var(--border);background:var(--cream);color:var(--ink2);cursor:pointer;text-align:center;transition:all 0.13s;font-family:'Outfit',sans-serif;}
+.pet-action:hover{border-color:var(--gold);color:var(--gold);}
+.pet-action.danger{color:var(--red);}.pet-action.danger:hover{border-color:var(--red);}
+.no-items{text-align:center;padding:60px 20px;opacity:0.45;grid-column:1/-1;}
+.no-items .ni-icon{font-size:2.8rem;margin-bottom:14px;}
+.no-items h3{font-family:'Cormorant Garamond',serif;font-size:1.3rem;font-weight:700;color:var(--ink);margin-bottom:6px;}
+.no-items p{font-size:0.83rem;color:var(--ink3);line-height:1.6;}
+
+/* ── MODAL ── */
+.modal-backdrop{position:fixed;inset:0;background:rgba(28,20,16,0.55);z-index:500;display:none;align-items:center;justify-content:center;backdrop-filter:blur(3px);}
+.modal-backdrop.active{display:flex;}
+.modal{background:var(--cream);width:520px;max-height:92vh;overflow-y:auto;padding:30px;position:relative;}
+.modal h3{font-family:'Cormorant Garamond',serif;font-size:1.35rem;font-weight:700;color:var(--ink);margin-bottom:4px;}
+.modal-sub{font-size:0.8rem;color:var(--ink3);margin-bottom:20px;}
+.modal-close{position:absolute;top:14px;right:16px;background:none;border:none;font-size:1.2rem;color:var(--ink3);cursor:pointer;}
+.modal-close:hover{color:var(--ink);}
+.mrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.mfield{margin-bottom:13px;}
+.mfield label{display:block;font-size:0.66rem;font-weight:600;letter-spacing:1.8px;text-transform:uppercase;color:var(--ink3);margin-bottom:5px;}
+.mfield input,.mfield select,.mfield textarea{width:100%;padding:9px 11px;border:1.5px solid var(--border);background:var(--paper);font-family:'Outfit',sans-serif;font-size:0.87rem;color:var(--ink);outline:none;transition:border-color 0.2s;}
+.mfield input:focus,.mfield select:focus,.mfield textarea:focus{border-color:var(--gold);}
+.mfield input::placeholder,.mfield textarea::placeholder{color:var(--ink3);font-style:italic;}
+.mfield textarea{resize:vertical;min-height:60px;line-height:1.5;}
+.modal-actions{display:flex;gap:10px;margin-top:18px;}
+.saving-msg{display:none;font-size:0.76rem;color:var(--sage);text-align:center;margin-top:8px;}
+.saving-msg.active{display:block;}
+
+/* ── BREED PICKER in modal ── */
+.breed-picker-wrap{border:1.5px solid var(--border);background:var(--paper);max-height:200px;overflow-y:auto;}
+.breed-picker-search{width:100%;padding:8px 11px;border:none;border-bottom:1px solid var(--border);font-family:'Outfit',sans-serif;font-size:0.85rem;color:var(--ink);outline:none;background:var(--paper);}
+.breed-option{padding:8px 12px;font-size:0.84rem;color:var(--ink2);cursor:pointer;transition:background 0.12s;display:flex;align-items:center;gap:8px;}
+.breed-option:hover{background:var(--paper2);}
+.breed-option.selected{background:rgba(196,136,58,0.1);color:var(--ink);font-weight:500;}
+.breed-option .bo-icon{font-size:1rem;flex-shrink:0;}
+.breed-option .bo-type{font-size:0.65rem;color:var(--ink3);margin-left:auto;}
+
+/* ── GENERATOR ── */
+.gen-layout{display:grid;grid-template-columns:320px 1fr;min-height:calc(100vh - 100px);}
+.gen-sidebar{background:var(--cream);border-right:1px solid var(--border);padding:22px 18px;display:flex;flex-direction:column;gap:20px;overflow-y:auto;max-height:calc(100vh - 100px);position:sticky;top:100px;}
+.sb-title{font-size:0.63rem;font-weight:600;letter-spacing:2.5px;text-transform:uppercase;color:var(--ink3);margin-bottom:8px;}
+.pet-quicklist{display:flex;flex-direction:column;gap:4px;max-height:160px;overflow-y:auto;}
+.pq-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1.5px solid var(--border);background:var(--paper);cursor:pointer;transition:all 0.13s;}
+.pq-item:hover{border-color:rgba(196,136,58,0.5);}
+.pq-item.active{background:rgba(196,136,58,0.08);border-color:var(--gold);}
+.pq-icon{font-size:1.1rem;flex-shrink:0;}
+.pq-name{font-size:0.83rem;font-weight:500;color:var(--ink);}
+.pq-breed{font-size:0.7rem;color:var(--ink3);}
+.pq-empty{font-size:0.76rem;color:var(--ink3);font-style:italic;padding:4px 0;}
+
+/* Breed selector in sidebar */
+.sb-breed-select{border:1.5px solid var(--border);background:var(--paper);overflow:hidden;}
+.sb-breed-search{width:100%;padding:8px 10px;border:none;border-bottom:1px solid var(--border);font-family:'Outfit',sans-serif;font-size:0.82rem;color:var(--ink);outline:none;background:var(--paper);}
+.sb-breed-search::placeholder{color:var(--ink3);font-style:italic;}
+.sb-breed-list{max-height:180px;overflow-y:auto;}
+.sb-breed-opt{display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:0.82rem;color:var(--ink2);cursor:pointer;transition:all 0.13s;border-bottom:1px solid var(--border);}
+.sb-breed-opt:last-child{border-bottom:none;}
+.sb-breed-opt:hover{background:var(--paper2);color:var(--ink);}
+.sb-breed-opt.active{background:rgba(196,136,58,0.09);color:var(--ink);font-weight:600;border-left:3px solid var(--gold);padding-left:7px;}
+.sb-breed-opt .sbo-thumb{width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1.5px solid var(--border);background:var(--paper2);}
+.sb-breed-opt .sbo-thumb-fallback{width:36px;height:36px;border-radius:50%;background:var(--paper2);border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0;}
+.sb-breed-opt .sbo-info{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0;}
+.sb-breed-opt .sbo-name{font-size:0.82rem;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.sb-breed-opt .sbo-type{font-size:0.65rem;color:var(--ink3);}
+
+.selected-breed-card{background:rgba(196,136,58,0.07);border:1.5px solid rgba(196,136,58,0.35);padding:10px 12px;display:none;}
+.selected-breed-card.active{display:block;}
+.sbc-name{font-family:'Cormorant Garamond',serif;font-size:1rem;font-weight:700;color:var(--ink);margin-bottom:6px;}
+.sbc-tags{display:flex;flex-wrap:wrap;gap:4px;}
+
+.sfield{margin-bottom:10px;}
+.sfield label{display:block;font-size:0.63rem;font-weight:600;letter-spacing:1.8px;text-transform:uppercase;color:var(--ink3);margin-bottom:5px;}
+.sfield input,.sfield textarea{width:100%;padding:8px 10px;border:1.5px solid var(--border);background:var(--paper);font-family:'Outfit',sans-serif;font-size:0.84rem;color:var(--ink);outline:none;transition:border-color 0.2s;}
+.sfield input:focus,.sfield textarea:focus{border-color:var(--gold);}
+.sfield input::placeholder,.sfield textarea::placeholder{color:var(--ink3);font-style:italic;}
+.sfield textarea{resize:vertical;min-height:52px;line-height:1.5;}
+
+.ch-list{display:flex;flex-direction:column;gap:3px;}
+.ch-item{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);background:var(--paper);cursor:pointer;user-select:none;transition:all 0.12s;}
+.ch-item:hover{border-color:rgba(196,136,58,0.35);}
+.ch-item.on{background:rgba(196,136,58,0.07);border-color:rgba(196,136,58,0.38);}
+.ch-item input{display:none;}
+.ch-box{width:14px;height:14px;border:1.5px solid var(--border2);background:var(--cream);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:0.58rem;color:transparent;transition:all 0.12s;}
+.ch-item.on .ch-box{background:var(--gold);border-color:var(--gold);color:white;}
+.ch-item span{font-size:0.76rem;color:var(--ink2);}
+.ch-item.on span{color:var(--ink);font-weight:500;}
+.gen-run-btn{width:100%;padding:13px;background:var(--ink);color:var(--paper);border:none;font-family:'Outfit',sans-serif;font-size:0.9rem;font-weight:600;cursor:pointer;transition:background 0.2s;display:flex;align-items:center;justify-content:center;gap:8px;}
+.gen-run-btn:hover:not(:disabled){background:var(--gold);}
+.gen-run-btn:disabled{opacity:0.4;cursor:not-allowed;}
+
+.gen-main{display:flex;flex-direction:column;}
+.gen-toolbar{padding:12px 30px;background:var(--cream);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;position:sticky;top:100px;z-index:50;}
+.gt-info h3{font-family:'Cormorant Garamond',serif;font-size:1.12rem;font-weight:700;color:var(--ink);}
+.gt-info p{font-size:0.72rem;color:var(--ink3);margin-top:1px;}
+.gt-actions{display:flex;gap:7px;}
+.gab{padding:7px 14px;font-family:'Outfit',sans-serif;font-size:0.76rem;font-weight:500;border:1.5px solid var(--border2);background:var(--cream);color:var(--ink2);cursor:pointer;transition:all 0.13s;display:flex;align-items:center;gap:4px;}
+.gab:hover{border-color:var(--gold);color:var(--gold);}
+.gab.pri{background:var(--ink);border-color:var(--ink);color:var(--paper);}
+.gab.pri:hover{background:var(--gold);border-color:var(--gold);}
+.gab:disabled{opacity:0.38;cursor:not-allowed;pointer-events:none;}
+.gen-body{flex:1;overflow-y:auto;padding:30px 38px;}
+.empty-s{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:360px;text-align:center;gap:12px;opacity:0.42;}
+.empty-s .ei{font-size:2.8rem;}
+.empty-s h3{font-family:'Cormorant Garamond',serif;font-size:1.3rem;font-weight:700;color:var(--ink);}
+.empty-s p{font-size:0.82rem;color:var(--ink3);max-width:270px;line-height:1.6;}
+.load-s{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:360px;gap:18px;}
+.load-s.active{display:flex;}
+.ldots{display:flex;gap:6px;}
+.ldots span{width:8px;height:8px;border-radius:50%;background:var(--gold);animation:ld 1.3s ease-in-out infinite;}
+.ldots span:nth-child(2){animation-delay:.15s;}.ldots span:nth-child(3){animation-delay:.3s;}.ldots span:nth-child(4){animation-delay:.45s;}
+@keyframes ld{0%,80%,100%{transform:scale(.75);opacity:.3;}40%{transform:scale(1.15);opacity:1;}}
+.load-s h3{font-family:'Cormorant Garamond',serif;font-size:1.2rem;font-weight:700;color:var(--ink);}
+.load-s p{font-size:0.8rem;color:var(--ink3);}
+.gdoc{display:none;max-width:700px;margin:0 auto;}.gdoc.active{display:block;}
+.gcov{background:var(--ink);color:var(--paper);margin-bottom:28px;position:relative;overflow:hidden;display:flex;min-height:280px;}
+.gcov::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--gold);}
+.gcov-img-panel{width:260px;flex-shrink:0;position:relative;overflow:hidden;}
+.gcov-img-panel img{width:100%;height:100%;object-fit:cover;display:block;filter:brightness(0.88);}
+.gcov-img-panel::after{content:'';position:absolute;inset:0;background:linear-gradient(to right,rgba(28,20,16,0.45) 0%,transparent 100%);}
+.gcov-text-panel{flex:1;padding:40px 40px 36px;display:flex;flex-direction:column;justify-content:center;position:relative;}
+.gcov-text-panel::before{content:'';position:absolute;width:220px;height:220px;border-radius:50%;border:44px solid rgba(196,136,58,0.07);top:-60px;right:-60px;pointer-events:none;}
+
+.cov-eye{font-size:0.63rem;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:var(--gold2);margin-bottom:12px;}
+.cov-ttl{font-family:'Cormorant Garamond',serif;font-size:3rem;font-weight:700;line-height:1.02;margin-bottom:5px;}
+.cov-sub{font-family:'Cormorant Garamond',serif;font-size:1rem;font-style:italic;color:rgba(250,246,240,0.48);margin-bottom:26px;}
+.cov-rule{width:44px;height:2px;background:var(--gold);margin-bottom:20px;}
+.cov-meta{display:flex;gap:28px;flex-wrap:wrap;}
+.cov-meta-item label{display:block;font-size:0.6rem;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:rgba(250,246,240,0.32);margin-bottom:2px;}
+.cov-meta-item span{font-size:0.85rem;font-weight:500;color:var(--paper);}
+.breed-info-banner{background:rgba(196,136,58,0.08);border:1px solid rgba(196,136,58,0.25);padding:12px 16px;margin-bottom:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.bib-label{font-size:0.68rem;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--ink3);}
+.bib-tags{display:flex;gap:6px;flex-wrap:wrap;}
+.gch{border:1px solid var(--border);background:var(--cream);margin-bottom:16px;overflow:hidden;}
+.gch-hd{padding:14px 22px;background:var(--paper2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;}
+.gch-num{font-family:'Cormorant Garamond',serif;font-size:1.5rem;font-weight:700;color:var(--gold);opacity:0.42;min-width:26px;}
+.gch-ttl{font-family:'Cormorant Garamond',serif;font-size:1.05rem;font-weight:700;color:var(--ink);}
+.gch-body{padding:22px;font-size:0.88rem;line-height:1.85;color:var(--ink2);white-space:pre-wrap;}
+.gch-body.streaming::after{content:'▌';color:var(--gold);animation:blink .8s step-end infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0;}}
+
+/* toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--ink);color:var(--paper);padding:11px 20px;font-size:0.82rem;font-weight:500;z-index:1000;opacity:0;transform:translateY(8px);transition:all 0.3s;pointer-events:none;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.success{border-left:3px solid var(--sage);}
+.toast.error{border-left:3px solid var(--red);}
+
+/* ── ADMIN ── */
+.admin-login{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:400px;gap:16px;}
+.admin-login h3{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:700;color:var(--ink);}
+.admin-login p{font-size:0.82rem;color:var(--ink3);}
+.admin-login input{padding:10px 14px;border:1.5px solid var(--border);background:var(--cream);font-family:'Outfit',sans-serif;font-size:0.9rem;color:var(--ink);outline:none;width:280px;transition:border-color 0.2s;text-align:center;}
+.admin-login input:focus{border-color:var(--gold);}
+.admin-panel{display:none;}
+.admin-panel.active{display:block;}
+.admin-header{background:var(--ink);color:var(--paper);padding:16px 28px;display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;}
+.admin-header h2{font-family:'Cormorant Garamond',serif;font-size:1.3rem;font-weight:700;}
+.admin-header p{font-size:0.78rem;opacity:0.55;margin-top:2px;}
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.admin-card{background:var(--cream);border:1.5px solid var(--border);overflow:hidden;transition:border-color 0.15s;}
+.admin-card:hover{border-color:rgba(196,136,58,0.4);}
+.admin-card-img{width:100%;height:120px;object-fit:cover;background:var(--paper2);display:block;}
+.admin-card-img-placeholder{width:100%;height:120px;background:var(--paper2);display:flex;align-items:center;justify-content:center;font-size:2.4rem;}
+.admin-card-body{padding:12px 14px;}
+.admin-card-type{font-size:0.62rem;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--ink3);margin-bottom:2px;}
+.admin-card-name{font-family:'Cormorant Garamond',serif;font-size:1rem;font-weight:700;color:var(--ink);margin-bottom:10px;}
+.admin-img-row{display:flex;gap:6px;}
+.admin-img-input{flex:1;padding:7px 9px;border:1.5px solid var(--border);background:var(--paper);font-family:'Outfit',sans-serif;font-size:0.76rem;color:var(--ink);outline:none;transition:border-color 0.2s;min-width:0;}
+.admin-img-input:focus{border-color:var(--gold);}
+.admin-img-input::placeholder{color:var(--ink3);font-style:italic;}
+.admin-save-btn{padding:7px 12px;background:var(--ink);border:none;color:var(--paper);font-family:'Outfit',sans-serif;font-size:0.74rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:background 0.2s;}
+.admin-save-btn:hover{background:var(--gold);}
+.admin-save-btn.saved{background:var(--sage);}
+.admin-img-status{font-size:0.68rem;color:var(--sage);margin-top:4px;min-height:14px;}
+.admin-filter-row{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+@media print{@media print{
+  .site-header,.api-banner,.gen-sidebar,.gen-toolbar,.breed-info-banner{display:none!important;}
+  .gen-layout{grid-template-columns:1fr!important;}
+  .gen-body{padding:0!important;overflow:visible!important;}
+  .gdoc{max-width:100%!important;}
+  .gcov{display:flex!important;min-height:260px!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}
+  .gcov-img-panel{width:240px!important;flex-shrink:0!important;}
+  .gcov-img-panel img{width:100%!important;height:100%!important;object-fit:cover!important;}
+  .gcov-text-panel{padding:32px 36px!important;}
+  .gch{break-inside:avoid;}
+  .gen-main{overflow:visible!important;}
+  body{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;}
+}
+@media(max-width:860px){
+  .gen-layout{grid-template-columns:1fr;}
+  .gen-sidebar{max-height:none;position:static;}
+  .site-header{padding:0 16px;}
+  .api-banner{padding:9px 16px;flex-wrap:wrap;}
+  .api-input{width:200px;}
+  .page-inner{padding:20px 16px;}
+}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="site-logo">Paw<em>Pedia</em></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('generate')">✨ Generator</button>
+    <button class="nav-tab" onclick="showPage('library')">📚 Breed Library</button>
+    <button class="nav-tab" onclick="showPage('pets')">🐾 My Pets</button>
+    <button class="nav-tab" onclick="showPage('admin')" style="margin-left:auto;opacity:0.4;font-size:0.72rem;">🔐 Admin</button>
+  </div>
+  <span class="db-status connecting" id="db-status">Connecting…</span>
+</header>
+
+
+
+<!-- ═══ GENERATOR ═══ -->
+<div class="page active" id="page-generate">
+<div class="gen-layout">
+  <aside class="gen-sidebar">
+
+    <div>
+      <div class="sb-title">My Pets — quick select</div>
+      <div class="pet-quicklist" id="pet-quicklist">
+        <p class="pq-empty">No pets saved yet.</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="sb-title">Select Breed</div>
+      <div class="sb-breed-select">
+        <input type="text" class="sb-breed-search" id="sb-breed-search" placeholder="Search breed…" oninput="filterSbBreeds()"/>
+        <div class="sb-breed-list" id="sb-breed-list"></div>
+      </div>
+      <div class="selected-breed-card" id="selected-breed-card">
+        <div class="sbc-name" id="sbc-name"></div>
+        <div class="sbc-tags" id="sbc-tags"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sfield"><label>Pet Name (optional)</label><input type="text" id="f-petname" placeholder="e.g. Buddy"/></div>
+      <div class="sfield"><label>Your Name / Organisation</label><input type="text" id="f-org" placeholder="e.g. Sarah / Paws Rescue"/></div>
+      <div class="sfield"><label>Vet Clinic (optional)</label><input type="text" id="f-vet" placeholder="e.g. Greenfield Vets"/></div>
+      <div class="sfield"><label>Extra Notes (optional)</label><textarea id="f-notes" placeholder="Health conditions, personality…"></textarea></div>
+    </div>
+
+    <div>
+      <div class="sb-title">Chapters to Include</div>
+      <div class="ch-list">
+        <label class="ch-item on" onclick="togCh(this)"><input type="checkbox" checked><div class="ch-box">✓</div><span>🏠 Bringing Your Pet Home</span></label>
+        <label class="ch-item on" onclick="togCh(this)"><input type="checkbox" checked><div class="ch-box">✓</div><span>🥗 Nutrition & Feeding</span></label>
+        <label class="ch-item on" onclick="togCh(this)"><input type="checkbox" checked><div class="ch-box">✓</div><span>🛖 Habitat & Environment</span></label>
+        <label class="ch-item on" onclick="togCh(this)"><input type="checkbox" checked><div class="ch-box">✓</div><span>🪮 Daily Care & Grooming</span></label>
+        <label class="ch-item on" onclick="togCh(this)"><input type="checkbox" checked><div class="ch-box">✓</div><span>💉 Preventative Healthcare</span></label>
+        <label class="ch-item on" onclick="togCh(this)"><input type="checkbox" checked><div class="ch-box">✓</div><span>🎓 Training & Socialisation</span></label>
+        <label class="ch-item on" onclick="togCh(this)"><input type="checkbox" checked><div class="ch-box">✓</div><span>🚨 Emergency Care & Red Flags</span></label>
+        <label class="ch-item" onclick="togCh(this)"><input type="checkbox"><div class="ch-box"></div><span>🌿 Senior Care</span></label>
+        <label class="ch-item" onclick="togCh(this)"><input type="checkbox"><div class="ch-box"></div><span>🕊️ End of Life</span></label>
+      </div>
+    </div>
+    <button class="gen-run-btn" id="gen-btn" onclick="runGenerate()">✨ Generate Guide</button>
+  </aside>
+
+  <div class="gen-main">
+    <div class="gen-toolbar">
+      <div class="gt-info"><h3 id="gen-ttl">New Guide</h3><p id="gen-sub">Select a breed from the list, then click Generate</p></div>
+      <div class="gt-actions">
+        <button class="gab" id="btn-copy" onclick="copyGuide()" disabled>📋 Copy</button>
+        <button class="gab pri" id="btn-pdf" onclick="window.print()" disabled>⬇ Download PDF</button>
+      </div>
+    </div>
+    <div class="gen-body">
+      <div class="empty-s" id="gen-empty"><div class="ei">📖</div><h3>Your guide will appear here</h3><p>Choose a breed from the list on the left, then click Generate.</p></div>
+      <div class="load-s" id="gen-load"><div class="ldots"><span></span><span></span><span></span><span></span></div><h3 id="load-ttl">Generating…</h3><p id="load-sub">Starting…</p></div>
+      <div class="gdoc" id="gdoc"><div class="gcov" id="gcov"></div><div id="gchs"></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ BREED LIBRARY ═══ -->
+<div class="page" id="page-library">
+<div class="page-inner">
+  <div class="page-header">
+    <div><h2>Breed Library</h2><p>Browse every breed in your database — click any card to generate a guide instantly.</p></div>
+  </div>
+  <div class="library-toolbar">
+    <input type="text" class="search-bar" id="lib-search" placeholder="Search breeds…" oninput="filterLibrary()"/>
+    <div class="filter-row" id="lib-filters">
+      <button class="filter-btn active" onclick="setFilter(this,'all')">All</button>
+      <button class="filter-btn" onclick="setFilter(this,'Dog')">🐕 Dogs</button>
+      <button class="filter-btn" onclick="setFilter(this,'Cat')">🐱 Cats</button>
+      <button class="filter-btn" onclick="setFilter(this,'Bird')">🐦 Birds</button>
+      <button class="filter-btn" onclick="setFilter(this,'Small Pet')">🐹 Small Pets</button>
+      <button class="filter-btn" onclick="setFilter(this,'Reptile')">🦎 Reptiles</button>
+      <button class="filter-btn" onclick="setFilter(this,'beginner')">✅ Beginner Friendly</button>
+      <button class="filter-btn" onclick="setFilter(this,'apartment')">🏠 Apartment OK</button>
+      <button class="filter-btn" onclick="setFilter(this,'kids')">👶 Good with Kids</button>
+    </div>
+  </div>
+  <div class="breed-grid" id="breed-grid"></div>
+</div>
+</div>
+
+<!-- ═══ MY PETS ═══ -->
+<div class="page" id="page-pets">
+<div class="page-inner">
+  <div class="page-header">
+    <div><h2>My Pets</h2><p id="pets-sync-msg">Synced with Firebase — pets saved permanently.</p></div>
+    <button class="btn btn-dark" onclick="openAddPet()">+ Add New Pet</button>
+  </div>
+  <div class="pets-toolbar">
+    <input type="text" class="pets-search" id="pets-search" placeholder="Search by name or breed…" oninput="filterPets()"/>
+    <span class="pets-count" id="pets-count"></span>
+  </div>
+  <div class="pets-grid" id="pets-grid">
+    <div class="no-items" style="grid-column:1/-1">
+      <div class="ni-icon">🐾</div><h3>No pets yet</h3>
+      <p>Add your first pet — saved permanently to Firebase.</p>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ ADMIN IMAGE MANAGER ═══ -->
+<div class="page" id="page-admin">
+<div class="page-inner">
+
+  <!-- LOGIN GATE -->
+  <div class="admin-login" id="admin-login-gate">
+    <h3>🔐 Admin Access</h3>
+    <p>Enter the admin password to manage breed images.</p>
+    <input type="password" id="admin-pw-input" placeholder="Enter admin password" onkeydown="if(event.key==='Enter')checkAdminPw()"/>
+    <button class="btn btn-dark" onclick="checkAdminPw()">Unlock Admin Panel</button>
+    <p id="admin-pw-err" style="color:var(--red);font-size:0.78rem;display:none;">Incorrect password.</p>
+    <p style="font-size:0.72rem;color:var(--ink3);margin-top:4px;">Default password: <strong>pawpedia2024</strong></p>
+  </div>
+
+  <!-- ADMIN PANEL (shown after login) -->
+  <div class="admin-panel" id="admin-panel">
+    <div class="admin-header">
+      <div>
+        <h2>🖼 Breed Image Manager</h2>
+        <p>Paste a correct image URL for any breed — saves instantly to your database.</p>
+      </div>
+      <button class="btn btn-outline" style="color:rgba(250,246,240,0.6);border-color:rgba(250,246,240,0.2);" onclick="lockAdmin()">Lock Admin</button>
+    </div>
+
+    <div class="admin-filter-row" id="admin-filters">
+      <button class="filter-btn active" onclick="setAdminFilter(this,'all')">All</button>
+      <button class="filter-btn" onclick="setAdminFilter(this,'Dog')">🐕 Dogs</button>
+      <button class="filter-btn" onclick="setAdminFilter(this,'Cat')">🐱 Cats</button>
+      <button class="filter-btn" onclick="setAdminFilter(this,'Bird')">🐦 Birds</button>
+      <button class="filter-btn" onclick="setAdminFilter(this,'Small Pet')">🐹 Small Pets</button>
+      <button class="filter-btn" onclick="setAdminFilter(this,'Reptile')">🦎 Reptiles</button>
+    </div>
+
+    <div class="admin-grid" id="admin-grid"></div>
+  </div>
+
+</div>
+</div>
+
+<!-- ADD / EDIT PET MODAL -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h3 id="modal-title">Add a New Pet</h3>
+    <p class="modal-sub">Saved permanently to your Firebase database.</p>
+
+    <div class="mrow">
+      <div class="mfield"><label>Pet Name *</label><input type="text" id="m-name" placeholder="e.g. Buddy"/></div>
+      <div class="mfield"><label>Date of Birth</label><input type="date" id="m-dob"/></div>
+    </div>
+
+    <div class="mfield">
+      <label>Breed (from your 27-breed library)</label>
+      <div class="breed-picker-wrap">
+        <input type="text" class="breed-picker-search" id="bp-search" placeholder="Search breed…" oninput="filterBreedPicker()"/>
+        <div id="bp-list"></div>
+      </div>
+      <input type="hidden" id="m-breed-val"/>
+      <input type="hidden" id="m-species-val"/>
+    </div>
+
+    <div class="mrow">
+      <div class="mfield"><label>Sex</label>
+        <select id="m-sex">
+          <option>Female (spayed)</option><option>Male (neutered)</option>
+          <option>Female (intact)</option><option>Male (intact)</option>
+        </select>
+      </div>
+      <div class="mfield"><label>Colour / Markings</label><input type="text" id="m-colour" placeholder="e.g. Golden, white chest"/></div>
+    </div>
+    <div class="mfield"><label>Vet Clinic</label><input type="text" id="m-vet" placeholder="e.g. Greenfield Veterinary Practice"/></div>
+    <div class="mfield"><label>Medical Notes / Conditions</label><textarea id="m-notes" placeholder="Allergies, medications, health conditions, personality…"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-dark" id="modal-save-btn" style="flex:1;justify-content:center;" onclick="savePet()">Save Pet</button>
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+    </div>
+    <div class="saving-msg" id="saving-msg">💾 Saving to database…</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- FIREBASE -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, orderBy, query, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+// ── YOUR FIREBASE CONFIG ──────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyArPuevlXjuOQMberwk1M1Iw72VdBGHebE",
+  authDomain: "pawpedia-2ce16.firebaseapp.com",
+  projectId: "pawpedia-2ce16",
+  storageBucket: "pawpedia-2ce16.firebasestorage.app",
+  messagingSenderId: "613366275845",
+  appId: "1:613366275845:web:3c96f4cd91373b5a1a616c"
+};
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+
+// ── YOUR 27-BREED DATABASE ────────────────
+const BREEDS = [
+  {id:1,  pet_type:"Dog",       breed:"Golden Retriever",   size:"Large",  energy:"High",      apartment:false, kids:true,  beginner:true,  maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035071/golden_retriever_portrait_ijhlrq.png"},
+  {id:2,  pet_type:"Dog",       breed:"Labrador Retriever", size:"Large",  energy:"High",      apartment:false, kids:true,  beginner:true,  maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035074/Labrador_retriever_portrait_garoi9.png"},
+  {id:3,  pet_type:"Dog",       breed:"French Bulldog",     size:"Small",  energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035067/French_Bulldog_portrait_f2rmiy.png"},
+  {id:4,  pet_type:"Dog",       breed:"Siberian Husky",     size:"Medium", energy:"Very High", apartment:false, kids:true,  beginner:false, maintenance:"High",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035086/siberian_Husky_portrait_gvown8.png"},
+  {id:5,  pet_type:"Dog",       breed:"Beagle",             size:"Medium", energy:"High",      apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035057/Beagle_dog__portrait_tl3svw.png"},
+  {id:6,  pet_type:"Dog",       breed:"Poodle",             size:"Medium", energy:"Medium",    apartment:true,  kids:true,  beginner:true,  maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035055/Poodle_dog__portrait_d5aooh.png"},
+  {id:7,  pet_type:"Dog",       breed:"German Shepherd",    size:"Large",  energy:"High",      apartment:false, kids:true,  beginner:false, maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035028/German_Shepherd_portrait_ehh1jb.png"},
+  {id:8,  pet_type:"Dog",       breed:"Dachshund",          size:"Small",  energy:"Medium",    apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035069/Dachshund_dog_portrait_qpgjyk.png"},
+  {id:9,  pet_type:"Cat",       breed:"Persian Cat",        size:"Medium", energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"High",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035001/Persian_Cat_portrait_z5avcp.png"},
+  {id:10, pet_type:"Cat",       breed:"Maine Coon",         size:"Large",  energy:"Medium",    apartment:true,  kids:true,  beginner:true,  maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034991/Maine_Coon__portrait_yzsjpz.png"},
+  {id:11, pet_type:"Cat",       breed:"Ragdoll Cat",        size:"Large",  energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034977/Ragdoll_Cat_portrait_wksxms.png"},
+  {id:12, pet_type:"Cat",       breed:"Siamese Cat",        size:"Medium", energy:"High",      apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034976/Siamese_Cat_portrait_asew5r.png"},
+  {id:13, pet_type:"Cat",       breed:"British Shorthair",  size:"Medium", energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035004/British_Shorthair_portrait_scyvbt.png"},
+  {id:14, pet_type:"Cat",       breed:"Bengal Cat",         size:"Medium", energy:"High",      apartment:false, kids:true,  beginner:false, maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034991/Bengal_Cat__portrait_oi1nrr.png"},
+  {id:15, pet_type:"Cat",       breed:"Scottish Fold",      size:"Small",  energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034968/Scottish_Fold_portrait_vzukft.png"},
+  {id:16, pet_type:"Bird",      breed:"Cockatiel",          size:"Small",  energy:"Medium",    apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034932/Cockatiel_bird_portrait_tohohf.png"},
+  {id:17, pet_type:"Bird",      breed:"African Grey Parrot",size:"Medium", energy:"High",      apartment:true,  kids:false, beginner:false, maintenance:"High",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034920/African_Grey_parrot_portrait_o92nlu.png"},
+  {id:18, pet_type:"Bird",      breed:"Budgerigar",         size:"Small",  energy:"Medium",    apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034921/Budgerigar__parakeet_portrait_g6m1cr.png"},
+  {id:19, pet_type:"Bird",      breed:"Lovebird",           size:"Small",  energy:"High",      apartment:true,  kids:true,  beginner:false, maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034933/Lovebird_portrait.png__skmd7h.png"},
+  {id:20, pet_type:"Bird",      breed:"Canary",             size:"Small",  energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034894/Canary_bird_portrait_nyzwlu.png"},
+  {id:21, pet_type:"Small Pet", breed:"Hamster",            size:"Small",  energy:"Medium",    apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034829/Hamster_portrait_fvibv5.png"},
+  {id:22, pet_type:"Small Pet", breed:"Rabbit",             size:"Medium", energy:"Medium",    apartment:true,  kids:true,  beginner:true,  maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034872/Rabbit_portrait_jmuq68.png"},
+  {id:23, pet_type:"Small Pet", breed:"Guinea Pig",         size:"Small",  energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034890/Guinea_Pig__portrait_jneywv.png"},
+  {id:24, pet_type:"Small Pet", breed:"Ferret",             size:"Small",  energy:"High",      apartment:true,  kids:false, beginner:false, maintenance:"High",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034818/Ferret_portrait.png_tiiaoc.png"},
+  {id:25, pet_type:"Reptile",   breed:"Bearded Dragon",     size:"Medium", energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Medium",  img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774037287/Bearded_Dragon_lizard_portrait_kznu8m.png"},
+  {id:26, pet_type:"Reptile",   breed:"Leopard Gecko",      size:"Small",  energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774037602/Leopard_Gecko_portrait_mk4sda.png"},
+  {id:27, pet_type:"Reptile",   breed:"Corn Snake",         size:"Medium", energy:"Low",       apartment:true,  kids:false, beginner:true,  maintenance:"Low",     img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774037632/Corn_Snake__portrait_nojzep.png"},
+
+  // ── BATCH 2 — 22 new breeds ──────────────
+  {id:101, pet_type:"Dog",       breed:"Border Collie",       size:"Medium",     energy:"Very High", apartment:false, kids:true,  beginner:false, maintenance:"Medium", img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035046/Border_Collie_portrait_rgafct.png"},
+  {id:102, pet_type:"Dog",       breed:"Chihuahua",           size:"Small",      energy:"Medium",    apartment:true,  kids:false, beginner:true,  maintenance:"Low",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035005/Chihuahua_dog_portrait_klll4k.png"},
+  {id:103, pet_type:"Dog",       breed:"Rottweiler",          size:"Large",      energy:"Medium",    apartment:false, kids:false, beginner:false, maintenance:"Medium", img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035025/Rottweiler__dog_portrait_bqtqss.png"},
+  {id:104, pet_type:"Dog",       breed:"Shih Tzu",            size:"Small",      energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"High",   img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035017/Shih_Tzu_do__p5qpvx.png"},
+  {id:105, pet_type:"Dog",       breed:"Boxer",               size:"Large",      energy:"High",      apartment:false, kids:true,  beginner:false, maintenance:"Medium", img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035005/Boxer_dog_portrait_rt9hxz.png"},
+  {id:106, pet_type:"Dog",       breed:"Cocker Spaniel",      size:"Medium",     energy:"Medium",    apartment:true,  kids:true,  beginner:true,  maintenance:"Medium", img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035025/Cocker_Spaniel_portrait_t9ztqc.png"},
+  {id:107, pet_type:"Dog",       breed:"Great Dane",          size:"Very Large", energy:"Medium",    apartment:false, kids:true,  beginner:false, maintenance:"Medium", img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774035051/Great_Dane__portrait_xqb9gt.png"},
+  {id:108, pet_type:"Cat",       breed:"Sphynx Cat",          size:"Medium",     energy:"High",      apartment:true,  kids:true,  beginner:false, maintenance:"High",   img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034956/Sphynx_Cat__hairless_portrait_f3yhou.png"},
+  {id:109, pet_type:"Cat",       breed:"Abyssinian Cat",      size:"Medium",     energy:"High",      apartment:false, kids:true,  beginner:false, maintenance:"Low",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034988/Abyssinian__cat_portrait_odvs0v.png"},
+  {id:110, pet_type:"Cat",       breed:"Russian Blue",        size:"Medium",     energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Low",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034953/Russian_Blue_cat_portrait_wttkwq.png"},
+  {id:111, pet_type:"Cat",       breed:"Norwegian Forest Cat",size:"Large",      energy:"Medium",    apartment:false, kids:true,  beginner:true,  maintenance:"Medium", img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034924/Norwegian_Forest_portrait_djhj0d.png"},
+  {id:112, pet_type:"Cat",       breed:"Devon Rex",           size:"Small",      energy:"High",      apartment:true,  kids:true,  beginner:true,  maintenance:"Low",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034921/Devon_Rex_portrait_ngaasi.png"},
+  {id:113, pet_type:"Bird",      breed:"Cockatoo",            size:"Large",      energy:"High",      apartment:false, kids:false, beginner:false, maintenance:"High",   img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034878/Cockatoo_bird_portrait_nyqmfo.png"},
+  {id:114, pet_type:"Bird",      breed:"Finch",               size:"Small",      energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Low",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034865/Finch_bird__portrait_lutmg6.png"},
+  {id:115, pet_type:"Bird",      breed:"Parakeet",            size:"Small",      energy:"Medium",    apartment:true,  kids:true,  beginner:true,  maintenance:"Low",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034893/Parakeet_bird_portrait_rlyuqa.png"},
+  {id:116, pet_type:"Bird",      breed:"Amazon Parrot",       size:"Medium",     energy:"High",      apartment:false, kids:false, beginner:false, maintenance:"High",   img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034855/Amazon_Parrot_portrait_bkyy8x.png"},
+  {id:117, pet_type:"Small Pet", breed:"Chinchilla",          size:"Small",      energy:"Medium",    apartment:true,  kids:true,  beginner:false, maintenance:"Medium", img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034838/Chinchilla__portrait_erhy1h.png"},
+  {id:118, pet_type:"Small Pet", breed:"Hedgehog",            size:"Small",      energy:"Low",       apartment:true,  kids:false, beginner:false, maintenance:"Medium", img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034834/African_Pygmy_Hedgehog_portrait_hdcjgr.png"},
+  {id:119, pet_type:"Small Pet", breed:"Sugar Glider",        size:"Small",      energy:"High",      apartment:true,  kids:false, beginner:false, maintenance:"High",   img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774037577/Sugar_Glider_portrait_bnrqbz.png"},
+  {id:120, pet_type:"Reptile",   breed:"Ball Python",         size:"Medium",     energy:"Low",       apartment:true,  kids:false, beginner:true,  maintenance:"Low",    img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774037663/Ball_Python_portrait_lhuax3.png"},
+  {id:121, pet_type:"Reptile",   breed:"Iguana",              size:"Large",      energy:"Medium",    apartment:false, kids:false, beginner:false, maintenance:"High",   img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774034856/Green_Iguana_portrait_qjutat.png"},
+  {id:122, pet_type:"Reptile",   breed:"Blue Tongue Skink",   size:"Medium",     energy:"Low",       apartment:true,  kids:true,  beginner:true,  maintenance:"Medium", img:"https://res.cloudinary.com/dbogg0m1a/image/upload/v1774037286/Blue_Tongue_skink_lizard_portrait_pscqfd.png"},
+];
+
+const ICONS = { Dog:'🐕', Cat:'🐈', Bird:'🦜', 'Small Pet':'🐹', Reptile:'🦎' };
+
+// ── STATE ─────────────────────────────────
+let MY_PETS    = [];
+
+let BUSY       = false;
+let GUIDE      = null;
+let EDIT_ID    = null;
+let SELECTED_BREED = null; // the breed object from BREEDS array
+let LIB_FILTER = 'all';
+
+// ── HELPERS ──────────────────────────────
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast '+type+' show';
+  setTimeout(()=>t.classList.remove('show'), 3000);
+}
+function setDbStatus(state, text) {
+  const el = document.getElementById('db-status');
+  el.textContent = text; el.className = 'db-status '+state;
+}
+function calcAge(dob) {
+  if (!dob) return 'Unknown';
+  const d=new Date(dob), n=new Date();
+  let y=n.getFullYear()-d.getFullYear(), m=n.getMonth()-d.getMonth();
+  if(m<0){y--;m+=12;}
+  return y>0 ? y+'yr'+(m>0?', '+m+'mo':'') : m+'mo';
+}
+function makeTags(b) {
+  const tags = [];
+  tags.push({label: b.size, cls:''});
+  tags.push({label: b.energy+' Energy', cls: b.energy==='Low'?'green': b.energy==='Very High'?'red':'amber'});
+  if(b.beginner) tags.push({label:'Beginner OK', cls:'green'});
+  if(b.apartment) tags.push({label:'Apartment OK', cls:'green'});
+  if(b.kids) tags.push({label:'Good with Kids', cls:'green'});
+  tags.push({label: b.maintenance+' Maintenance', cls: b.maintenance==='Low'?'green':b.maintenance==='High'?'red':'amber'});
+  return tags;
+}
+function renderTags(tags) {
+  return tags.map(t=>`<span class="bc-tag ${t.cls}">${t.label}</span>`).join('');
+}
+
+// ── NAVIGATION ────────────────────────────
+window.showPage = function(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach((t,i)=>t.classList.toggle('active',['generate','library','pets','admin'][i]===id));
+  document.getElementById('page-'+id).classList.add('active');
+  if(id==='library') renderLibrary();
+  if(id==='pets') renderPets();
+  if(id==='generate') renderSbBreeds('');
+};
+
+// API key managed server-side via Netlify function
+
+// ── BREED LIBRARY PAGE ────────────────────
+window.setFilter = function(btn, filter) {
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  LIB_FILTER = filter;
+  renderLibrary();
+};
+window.filterLibrary = function() { renderLibrary(); };
+
+function renderLibrary() {
+  const q = (document.getElementById('lib-search')?.value||'').toLowerCase();
+  let list = BREEDS.filter(b => {
+    const matchQ = !q || b.breed.toLowerCase().includes(q) || b.pet_type.toLowerCase().includes(q);
+    const matchF = LIB_FILTER==='all' ? true
+      : LIB_FILTER==='beginner' ? b.beginner
+      : LIB_FILTER==='apartment' ? b.apartment
+      : LIB_FILTER==='kids' ? b.kids
+      : b.pet_type===LIB_FILTER;
+    return matchQ && matchF;
+  });
+  const grid = document.getElementById('breed-grid');
+  if(!list.length) {
+    grid.innerHTML='<div class="no-items" style="grid-column:1/-1"><div class="ni-icon">🔍</div><h3>No breeds found</h3><p>Try a different search or filter.</p></div>';
+    return;
+  }
+  grid.innerHTML = list.map(b => {
+    const tags = makeTags(b);
+    const imgHtml = b.img
+      ? `<div class="bc-img-wrap"><img src="${b.img}" alt="${b.breed}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=\'bc-img-fallback\'>${ICONS[b.pet_type]||'🐾'}</div>'"/></div>`
+      : `<div class="bc-img-fallback">${ICONS[b.pet_type]||'🐾'}</div>`;
+    return `<div class="breed-card" onclick="genFromLibrary(${b.id})">
+      <button class="bc-gen-btn" onclick="event.stopPropagation();genFromLibrary(${b.id})">✨ Generate</button>
+      ${imgHtml}
+      <div class="bc-type">${b.pet_type}</div>
+      <div class="bc-name">${b.breed}</div>
+      <div class="bc-tags">${renderTags(tags)}</div>
+    </div>`;
+  }).join('');
+}
+
+window.genFromLibrary = function(id) {
+  const b = BREEDS.find(x=>x.id===id);
+  if(!b) return;
+  selectBreed(b);
+  showPage('generate');
+};
+
+// ── SIDEBAR BREED SELECTOR ────────────────
+function renderSbBreeds(q) {
+  const list = BREEDS.filter(b=>
+    !q || b.breed.toLowerCase().includes(q.toLowerCase()) || b.pet_type.toLowerCase().includes(q.toLowerCase())
+  );
+  const container = document.getElementById('sb-breed-list');
+  container.innerHTML = list.map(b=>{
+    const thumbHtml = b.img
+      ? `<img class="sbo-thumb" src="${b.img}" alt="${b.breed}" onerror="this.outerHTML='<div class=\"sbo-thumb-fallback\">${ICONS[b.pet_type]||'🐾'}</div>'">`
+      : `<div class="sbo-thumb-fallback">${ICONS[b.pet_type]||'🐾'}</div>`;
+    return `<div class="sb-breed-opt ${SELECTED_BREED?.id===b.id?'active':''}" onclick="selectBreed(BREEDS.find(x=>x.id===${b.id}))">
+      ${thumbHtml}
+      <div class="sbo-info">
+        <span class="sbo-name">${b.breed}</span>
+        <span class="sbo-type">${b.pet_type}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+window.filterSbBreeds = function() {
+  renderSbBreeds(document.getElementById('sb-breed-search').value);
+};
+
+function selectBreed(b) {
+  SELECTED_BREED = b;
+  renderSbBreeds(document.getElementById('sb-breed-search')?.value||'');
+  const card = document.getElementById('selected-breed-card');
+  document.getElementById('sbc-name').textContent = `${ICONS[b.pet_type]||'🐾'} ${b.breed}`;
+  document.getElementById('sbc-tags').innerHTML = renderTags(makeTags(b));
+  card.classList.add('active');
+}
+
+// ── CHAPTERS ─────────────────────────────
+window.togCh = function(el) {
+  const cb=el.querySelector('input[type=checkbox]');
+  cb.checked=!cb.checked;
+  el.classList.toggle('on',cb.checked);
+  el.querySelector('.ch-box').textContent=cb.checked?'✓':'';
+};
+function getChapters() {
+  return Array.from(document.querySelectorAll('.ch-item.on span'))
+    .map(s=>s.textContent.replace(/^[^\w\s]+\s*/,'').trim());
+}
+
+// ── GENERATE ─────────────────────────────
+window.runGenerate = async function() {
+  if(BUSY) return;
+  if(!SELECTED_BREED) {
+    toast('Please select a breed first', 'error');
+    document.getElementById('sb-breed-search').focus();
+    return;
+  }
+
+  const chapters = getChapters();
+  if(!chapters.length) { alert('Please select at least one chapter.'); return; }
+
+  const b        = SELECTED_BREED;
+  const petname  = document.getElementById('f-petname').value.trim();
+  const org      = document.getElementById('f-org').value.trim() || 'PawPedia';
+  const vet      = document.getElementById('f-vet').value.trim();
+  const notes    = document.getElementById('f-notes').value.trim();
+
+  BUSY=true;
+  document.getElementById('gen-btn').disabled=true;
+  document.getElementById('btn-copy').disabled=true;
+  document.getElementById('btn-pdf').disabled=true;
+
+  const displayName = petname ? petname+' the '+b.breed : 'The '+b.breed;
+  document.getElementById('gen-ttl').textContent = displayName+' Guide';
+  document.getElementById('gen-sub').textContent = b.pet_type+' · '+chapters.length+' chapters · Generating…';
+  document.getElementById('gen-empty').style.display='none';
+  document.getElementById('gdoc').classList.remove('active');
+  document.getElementById('gen-load').classList.add('active');
+  document.getElementById('load-ttl').textContent = 'Writing '+displayName+"'s guide…";
+
+  buildCover({b, petname, org, vet, chapters});
+  document.getElementById('gchs').innerHTML='';
+  GUIDE={breed:b.breed,species:b.pet_type,petname,org,chapters,content:{},date:new Date().toISOString(),breedData:b};
+
+  for(let i=0;i<chapters.length;i++){
+    const ch=chapters[i];
+    document.getElementById('load-sub').textContent='Chapter '+(i+1)+' of '+chapters.length+': '+ch+'…';
+    const card=document.createElement('div');
+    card.className='gch';
+    card.innerHTML='<div class="gch-hd"><div class="gch-num">'+String(i+1).padStart(2,'0')+'</div><div class="gch-ttl">'+ch+'</div></div><div class="gch-body streaming" id="cb'+i+'"></div>';
+    document.getElementById('gchs').appendChild(card);
+    if(i===0){document.getElementById('gen-load').classList.remove('active');document.getElementById('gdoc').classList.add('active');}
+    card.scrollIntoView({behavior:'smooth',block:'nearest'});
+    const bodyEl=document.getElementById('cb'+i);
+    try{
+      await streamChapter({b,petname,org,vet,notes,chapterName:ch,chapterNum:i+1,total:chapters.length,bodyEl});
+      GUIDE.content[ch]=bodyEl.textContent;
+    }catch(err){bodyEl.textContent='⚠️ Error: '+err.message;}
+    bodyEl.classList.remove('streaming');
+  }
+
+  BUSY=false;
+  document.getElementById('gen-btn').disabled=false;
+  document.getElementById('btn-copy').disabled=false;
+  document.getElementById('btn-pdf').disabled=false;
+  document.getElementById('gen-sub').textContent=b.pet_type+' · '+chapters.length+' chapters · Complete ✓';
+};
+
+function buildCover({b, petname, org, vet, chapters}) {
+  const date=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+  const title=petname?petname+' the '+b.breed:'The '+b.breed;
+  const sub=petname?'A Complete Care Guide for '+petname:'A Complete Owner\'s Handbook';
+  const tags=makeTags(b);
+
+  // Breed info banner
+  const banner=`<div class="breed-info-banner">
+    <span class="bib-label">Breed profile:</span>
+    <div class="bib-tags">${renderTags(tags)}</div>
+  </div>`;
+
+  document.getElementById('gcov').outerHTML = document.getElementById('gcov').outerHTML; // reset
+  const imgPanelHtml = b.img
+    ? `<div class="gcov-img-panel"><img src="${b.img}" alt="${b.breed}"/></div>`
+    : '';
+
+  document.getElementById('gcov').innerHTML=
+    imgPanelHtml+
+    '<div class="gcov-text-panel">'+
+      '<div class="cov-eye">Complete Care Guide &nbsp;·&nbsp; '+b.pet_type+'</div>'+
+      '<div class="cov-ttl">'+title+'</div>'+
+      '<div class="cov-sub">'+sub+'</div>'+
+      '<div class="cov-rule"></div>'+
+      '<div class="cov-meta">'+
+        '<div class="cov-meta-item"><label>Prepared by</label><span>'+org+'</span></div>'+
+        '<div class="cov-meta-item"><label>Chapters</label><span>'+chapters.length+'</span></div>'+
+        (vet?'<div class="cov-meta-item"><label>Vet Clinic</label><span>'+vet+'</span></div>':'')+
+        '<div class="cov-meta-item"><label>Date</label><span>'+date+'</span></div>'+
+      '</div>'+
+    '</div>';
+
+  // Insert banner before chapters
+  const gchs = document.getElementById('gchs');
+  gchs.insertAdjacentHTML('beforebegin', banner);
+}
+
+// ── STREAM ───────────────────────────────
+async function streamChapter({b,petname,org,vet,notes,chapterName,chapterNum,total,bodyEl}) {
+  const petRef=petname?petname+' the '+b.breed:'the '+b.breed;
+  const breedContext=
+    `Breed facts for the guide: ${b.breed} is a ${b.size.toLowerCase()}-sized ${b.pet_type.toLowerCase()} `+
+    `with ${b.energy.toLowerCase()} energy. `+
+    `${b.apartment?'Suitable for apartment living.':'Needs space, not ideal for apartments.'} `+
+    `${b.kids?'Good with children.':'Needs careful supervision with children.'} `+
+    `${b.beginner?'Beginner-friendly breed.':'Better suited to experienced owners.'} `+
+    `Maintenance level: ${b.maintenance}.`;
+
+  const system=
+    'You are a professional pet care writer creating a printed care guide. '+
+    'Write in warm, clear, practical British English prose. '+
+    'No markdown, no bullet points, no headers — clean flowing paragraphs only. '+
+    '3–5 sentences per paragraph. Aim for 380–480 words. '+
+    'Use the breed facts to make the guide specific and accurate.'+
+    (org?' This guide is prepared by '+org+'.':'')+
+    (vet?' The vet clinic is '+vet+'.':'');
+
+  const user=
+    'Write Chapter '+chapterNum+' of '+total+' of a care guide for '+petRef+' ('+b.pet_type+').\n'+
+    'Chapter: "'+chapterName+'"\n'+
+    breedContext+'\n'+
+    (notes?'Owner notes: '+notes+'\n':'')+
+    'Write as clean flowing paragraphs. Do not repeat the chapter title.';
+
+  // Call our Netlify function — API key is stored safely on the server
+  const res = await fetch('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ system, user })
+  });
+
+  if(!res.ok){
+    const e=await res.json().catch(()=>({}));
+    throw new Error(e.error||'Server error '+res.status);
+  }
+
+  const reader=res.body.getReader(),decoder=new TextDecoder();
+  let buf='';
+  while(true){
+    const{done,value}=await reader.read();if(done)break;
+    buf+=decoder.decode(value,{stream:true});
+    const lines=buf.split('\n');buf=lines.pop();
+    for(const l of lines){
+      if(!l.startsWith('data: '))continue;
+      const raw=l.slice(6).trim();if(raw==='[DONE]')continue;
+      try{const evt=JSON.parse(raw);if(evt.type==='content_block_delta'&&evt.delta?.type==='text_delta')bodyEl.textContent+=evt.delta.text;}catch(_){}
+    }
+  }
+}
+
+// ── COPY ─────────────────────────────────
+window.copyGuide=function(){
+  if(!GUIDE)return;
+  const title=GUIDE.petname?GUIDE.petname.toUpperCase()+' THE '+GUIDE.breed.toUpperCase():'THE '+GUIDE.breed.toUpperCase();
+  let t=title+' — COMPLETE CARE GUIDE\nPrepared by '+GUIDE.org+' · '+new Date(GUIDE.date).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+  t+='\n\n'+'─'.repeat(60)+'\n\n';
+  GUIDE.chapters.forEach((ch,i)=>{t+='CHAPTER '+(i+1)+': '+ch.toUpperCase()+'\n\n'+(GUIDE.content[ch]||'')+'\n\n'+'─'.repeat(60)+'\n\n';});
+  navigator.clipboard.writeText(t).then(()=>{
+    const b=document.getElementById('btn-copy');b.textContent='✅ Copied!';
+    setTimeout(()=>b.innerHTML='📋 Copy',2200);
+  });
+};
+
+// ── MY PETS — FIREBASE ────────────────────
+async function loadPets(){
+  try{
+    setDbStatus('connecting','Loading…');
+    const q=query(collection(db,'pets'),orderBy('createdAt','desc'));
+    const snap=await getDocs(q);
+    MY_PETS=snap.docs.map(d=>({id:d.id,...d.data()}));
+    setDbStatus('connected','🟢 Database connected');
+    renderPets();renderQuickList();
+    document.getElementById('pets-sync-msg').textContent=
+      'Synced with Firebase — '+MY_PETS.length+' pet'+(MY_PETS.length!==1?'s':'')+' saved permanently.';
+  }catch(err){
+    setDbStatus('error','🔴 DB error');
+    toast('Database error: '+err.message,'error');
+  }
+}
+
+window.savePet=async function(){
+  const name=document.getElementById('m-name').value.trim();
+  if(!name){document.getElementById('m-name').style.borderColor='var(--gold)';document.getElementById('m-name').focus();setTimeout(()=>document.getElementById('m-name').style.borderColor='',2000);return;}
+  const petData={
+    name,
+    breed: document.getElementById('m-breed-val').value || 'Mixed / Unknown',
+    species: document.getElementById('m-species-val').value || 'Dog',
+    dob: document.getElementById('m-dob').value,
+    sex: document.getElementById('m-sex').value,
+    colour: document.getElementById('m-colour').value.trim(),
+    vet: document.getElementById('m-vet').value.trim(),
+    notes: document.getElementById('m-notes').value.trim(),
+  };
+  const saveBtn=document.getElementById('modal-save-btn');
+  const saving=document.getElementById('saving-msg');
+  saveBtn.disabled=true;saving.classList.add('active');
+  try{
+    if(EDIT_ID){
+      petData.updatedAt=serverTimestamp();
+      await updateDoc(doc(db,'pets',EDIT_ID),petData);
+      const idx=MY_PETS.findIndex(p=>p.id===EDIT_ID);
+      if(idx>-1)MY_PETS[idx]={id:EDIT_ID,...petData};
+      toast('✅ '+name+' updated');
+    }else{
+      petData.createdAt=serverTimestamp();
+      const ref=await addDoc(collection(db,'pets'),petData);
+      MY_PETS.unshift({id:ref.id,...petData});
+      toast('✅ '+name+' added to your database');
+    }
+    closeModal();renderPets();renderQuickList();
+    document.getElementById('pets-sync-msg').textContent=
+      'Synced with Firebase — '+MY_PETS.length+' pet'+(MY_PETS.length!==1?'s':'')+' saved permanently.';
+  }catch(err){toast('Error: '+err.message,'error');}
+  finally{saveBtn.disabled=false;saving.classList.remove('active');}
+};
+
+window.deletePet=async function(id){
+  const p=MY_PETS.find(x=>x.id===id);
+  if(!confirm('Delete '+(p?p.name:'this pet')+'?'))return;
+  try{
+    await deleteDoc(doc(db,'pets',id));
+    MY_PETS=MY_PETS.filter(p=>p.id!==id);
+    renderPets();renderQuickList();toast('🗑 Pet deleted');
+  }catch(err){toast('Error: '+err.message,'error');}
+};
+
+// ── RENDER PETS ───────────────────────────
+function renderPets(list=MY_PETS){
+  const grid=document.getElementById('pets-grid');
+  document.getElementById('pets-count').textContent=list.length+' pet'+(list.length!==1?'s':'');
+  if(!list.length){
+    grid.innerHTML=`<div class="no-items" style="grid-column:1/-1"><div class="ni-icon">🐾</div>
+      <h3>${MY_PETS.length?'No pets match your search':'No pets yet'}</h3>
+      <p>${MY_PETS.length?'Try a different name.':'Add your first pet — saved permanently to Firebase.'}</p></div>`;
+    return;
+  }
+  const SPECIES_ICONS={Dog:'🐕',Cat:'🐈',Bird:'🦜','Small Pet':'🐹',Reptile:'🦎'};
+  grid.innerHTML=list.map(p=>{
+    const age=calcAge(p.dob);
+    const added=p.createdAt?.seconds?new Date(p.createdAt.seconds*1000).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'Recently';
+    return `<div class="pet-card">
+      <div class="pet-card-top">
+        <div class="pet-avatar">${(()=>{const bm=BREEDS.find(b=>b.breed===p.breed);return bm?.img?`<img src="${bm.img}" alt="${p.breed}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.innerHTML='${SPECIES_ICONS[p.species]||'🐾'}'">`:SPECIES_ICONS[p.species]||'🐾';})()}</div>
+        <div><div class="pet-name">${p.name}</div><div class="pet-breed-lbl">${p.breed}</div><div class="pet-added">Added ${added}</div></div>
+      </div>
+      <div class="pet-stats">
+        <div class="pet-stat"><label>Age</label><span>${age}</span></div>
+        <div class="pet-stat"><label>Sex</label><span>${p.sex||'—'}</span></div>
+        <div class="pet-stat"><label>Colour</label><span>${p.colour||'—'}</span></div>
+        <div class="pet-stat"><label>Vet</label><span>${p.vet||'Not set'}</span></div>
+      </div>
+      ${p.notes?`<div class="pet-notes">${p.notes}</div>`:''}
+      <div class="pet-actions">
+        <button class="pet-action" onclick="generateForPet('${p.id}')">✨ Guide</button>
+        <button class="pet-action" onclick="editPet('${p.id}')">✏️ Edit</button>
+        <button class="pet-action danger" onclick="deletePet('${p.id}')">🗑 Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderQuickList(){
+  const list=document.getElementById('pet-quicklist');
+  const SPECIES_ICONS={Dog:'🐕',Cat:'🐈',Bird:'🦜','Small Pet':'🐹',Reptile:'🦎'};
+  if(!MY_PETS.length){list.innerHTML='<p class="pq-empty">No pets saved yet.</p>';return;}
+  list.innerHTML=MY_PETS.map(p=>`
+    <div class="pq-item" id="pq-${p.id}" onclick="loadPetIntoForm('${p.id}')">
+      <span class="pq-icon">${SPECIES_ICONS[p.species]||'🐾'}</span>
+      <div><div class="pq-name">${p.name}</div><div class="pq-breed">${p.breed}</div></div>
+    </div>`).join('');
+}
+
+window.filterPets=function(){
+  const q=document.getElementById('pets-search').value.toLowerCase();
+  renderPets(MY_PETS.filter(p=>p.name.toLowerCase().includes(q)||(p.breed||'').toLowerCase().includes(q)));
+};
+
+// ── BREED PICKER in modal ─────────────────
+function renderBreedPicker(q=''){
+  const list=BREEDS.filter(b=>!q||b.breed.toLowerCase().includes(q.toLowerCase())||b.pet_type.toLowerCase().includes(q.toLowerCase()));
+  document.getElementById('bp-list').innerHTML=list.map(b=>{
+    const thumbHtml = b.img
+      ? `<img src="${b.img}" style="width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0;border:1px solid var(--border);" alt="${b.breed}" onerror="this.outerHTML='<span style=\"font-size:1rem;\">${ICONS[b.pet_type]||'🐾'}</span>'">`
+      : `<span style="font-size:1rem;">${ICONS[b.pet_type]||'🐾'}</span>`;
+    return `<div class="breed-option" onclick="selectModalBreed(${b.id})">
+      ${thumbHtml}
+      <span>${b.breed}</span>
+      <span class="bo-type">${b.pet_type}</span>
+    </div>`;
+  }).join('');
+}
+window.filterBreedPicker=function(){renderBreedPicker(document.getElementById('bp-search').value);};
+window.selectModalBreed=function(id){
+  const b=BREEDS.find(x=>x.id===id);if(!b)return;
+  document.getElementById('m-breed-val').value=b.breed;
+  document.getElementById('m-species-val').value=b.pet_type;
+  document.querySelectorAll('.breed-option').forEach(el=>el.classList.remove('selected'));
+  document.querySelectorAll('.breed-option').forEach(el=>{if(el.textContent.includes(b.breed))el.classList.add('selected');});
+  toast('Selected: '+b.breed);
+};
+
+// ── MODAL ─────────────────────────────────
+window.openAddPet=function(){
+  EDIT_ID=null;
+  document.getElementById('modal-title').textContent='Add a New Pet';
+  ['m-name','m-colour','m-vet','m-notes','m-breed-val','m-species-val','bp-search'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('m-dob').value='';
+  document.getElementById('m-sex').value='Female (spayed)';
+  document.getElementById('modal-save-btn').textContent='Save Pet';
+  renderBreedPicker();
+  document.getElementById('modal-backdrop').classList.add('active');
+  setTimeout(()=>document.getElementById('m-name').focus(),100);
+};
+window.editPet=function(id){
+  const p=MY_PETS.find(x=>x.id===id);if(!p)return;
+  EDIT_ID=id;
+  document.getElementById('modal-title').textContent='Edit '+p.name;
+  document.getElementById('m-name').value=p.name;
+  document.getElementById('m-dob').value=p.dob||'';
+  document.getElementById('m-sex').value=p.sex||'Female (spayed)';
+  document.getElementById('m-colour').value=p.colour||'';
+  document.getElementById('m-vet').value=p.vet||'';
+  document.getElementById('m-notes').value=p.notes||'';
+  document.getElementById('m-breed-val').value=p.breed||'';
+  document.getElementById('m-species-val').value=p.species||'Dog';
+  document.getElementById('bp-search').value=p.breed||'';
+  document.getElementById('modal-save-btn').textContent='Update Pet';
+  renderBreedPicker(p.breed||'');
+  document.getElementById('modal-backdrop').classList.add('active');
+};
+window.closeModal=function(){document.getElementById('modal-backdrop').classList.remove('active');EDIT_ID=null;};
+
+window.loadPetIntoForm=function(id){
+  const p=MY_PETS.find(x=>x.id===id);if(!p)return;
+  document.querySelectorAll('.pq-item').forEach(el=>el.classList.remove('active'));
+  const pqEl=document.getElementById('pq-'+id);if(pqEl)pqEl.classList.add('active');
+  const b=BREEDS.find(x=>x.breed===p.breed);
+  if(b)selectBreed(b);else{
+    document.getElementById('sb-breed-search').value=p.breed||'';
+    filterSbBreeds();
+  }
+  document.getElementById('f-petname').value=p.name;
+  document.getElementById('f-vet').value=p.vet||'';
+  document.getElementById('f-notes').value=p.notes||'';
+};
+
+window.generateForPet=function(id){
+  showPage('generate');
+  setTimeout(()=>{loadPetIntoForm(id);runGenerate();},150);
+};
+
+// ── ADMIN IMAGE MANAGER ──────────────────
+const ADMIN_PW = 'pawpedia2024';
+let ADMIN_FILTER = 'all';
+let IMG_OVERRIDES = {}; // breed id -> custom url from Firebase
+
+window.checkAdminPw = function() {
+  const pw = document.getElementById('admin-pw-input').value;
+  if (pw === ADMIN_PW) {
+    document.getElementById('admin-login-gate').style.display = 'none';
+    document.getElementById('admin-panel').classList.add('active');
+    loadAdminImgOverrides();
+  } else {
+    document.getElementById('admin-pw-err').style.display = 'block';
+  }
+};
+
+window.lockAdmin = function() {
+  document.getElementById('admin-login-gate').style.display = 'flex';
+  document.getElementById('admin-panel').classList.remove('active');
+  document.getElementById('admin-pw-input').value = '';
+};
+
+window.setAdminFilter = function(btn, filter) {
+  document.querySelectorAll('#admin-filters .filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  ADMIN_FILTER = filter;
+  renderAdminGrid();
+};
+
+async function loadAdminImgOverrides() {
+  try {
+    const snap = await getDocs(collection(db, 'breed_images'));
+    snap.forEach(d => { IMG_OVERRIDES[d.id] = d.data().url; });
+    renderAdminGrid();
+  } catch(e) {
+    renderAdminGrid();
+  }
+}
+
+function renderAdminGrid() {
+  const grid = document.getElementById('admin-grid');
+  const list = ADMIN_FILTER === 'all' ? BREEDS : BREEDS.filter(b => b.pet_type === ADMIN_FILTER);
+  grid.innerHTML = list.map(b => {
+    const currentImg = IMG_OVERRIDES[String(b.id)] || b.img || '';
+    const imgHtml = currentImg
+      ? `<img class="admin-card-img" src="${currentImg}" alt="${b.breed}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/><div class="admin-card-img-placeholder" style="display:none">${ICONS[b.pet_type]||'🐾'}</div>`
+      : `<div class="admin-card-img-placeholder">${ICONS[b.pet_type]||'🐾'}</div>`;
+    return `<div class="admin-card" id="acard-${b.id}">
+      ${imgHtml}
+      <div class="admin-card-body">
+        <div class="admin-card-type">${b.pet_type}</div>
+        <div class="admin-card-name">${b.breed}</div>
+        <div class="admin-img-row">
+          <input type="text" class="admin-img-input" id="aimg-${b.id}" placeholder="Paste image URL here…" value="${currentImg}"/>
+          <button class="admin-save-btn" id="asave-${b.id}" onclick="saveBreedImage(${b.id})">Save</button>
+        </div>
+        <div class="admin-img-status" id="astatus-${b.id}"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+window.saveBreedImage = async function(breedId) {
+  const url = document.getElementById('aimg-'+breedId).value.trim();
+  const btn = document.getElementById('asave-'+breedId);
+  const status = document.getElementById('astatus-'+breedId);
+  if (!url) { status.textContent = '⚠️ Please enter a URL first.'; status.style.color='var(--red)'; return; }
+
+  btn.textContent = 'Saving…'; btn.disabled = true;
+
+  try {
+    // Save to Firebase
+    await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js").then(async ({doc, setDoc}) => {
+      await setDoc(doc(db, 'breed_images', String(breedId)), { url, breedId, updatedAt: new Date().toISOString() });
+    });
+
+    // Update local BREEDS array so changes show immediately
+    const breed = BREEDS.find(b => b.id === breedId);
+    if (breed) breed.img = url;
+    IMG_OVERRIDES[String(breedId)] = url;
+
+    // Update preview image in admin card
+    const card = document.getElementById('acard-'+breedId);
+    const existingImg = card.querySelector('.admin-card-img');
+    if (existingImg) { existingImg.src = url; existingImg.style.display='block'; }
+    else {
+      const placeholder = card.querySelector('.admin-card-img-placeholder');
+      if (placeholder) placeholder.outerHTML = `<img class="admin-card-img" src="${url}" alt="" onerror="this.style.display='none'"/>`;
+    }
+
+    btn.textContent = '✓ Saved'; btn.classList.add('saved');
+    status.textContent = '✅ Image updated — live everywhere instantly.'; status.style.color='var(--sage)';
+    setTimeout(()=>{ btn.textContent='Save'; btn.classList.remove('saved'); btn.disabled=false; status.textContent=''; }, 3000);
+
+    // Refresh library if open
+    renderLibrary();
+
+  } catch(err) {
+    status.textContent = '❌ Error: '+err.message; status.style.color='var(--red)';
+    btn.textContent='Save'; btn.disabled=false;
+  }
+};
+
+// Load image overrides when app starts, apply to BREEDS array
+async function loadAndApplyImgOverrides() {
+  try {
+    const snap = await getDocs(collection(db, 'breed_images'));
+    snap.forEach(d => {
+      const breedId = parseInt(d.id);
+      const breed = BREEDS.find(b => b.id === breedId);
+      if (breed) breed.img = d.data().url;
+    });
+  } catch(e) {}
+}
+
+// ── INIT ─────────────────────────────────
+document.getElementById('modal-backdrop').addEventListener('click',e=>{if(e.target===document.getElementById('modal-backdrop'))closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+renderSbBreeds('');
+renderLibrary();
+loadPets();
+
+</script>
+</body>
+</html>
